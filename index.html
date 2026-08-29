@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>坦克大战</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes pulse { 0%,100% { box-shadow: 0 0 20px rgba(255,140,40,0.3); } 50% { box-shadow: 0 0 40px rgba(255,140,40,0.6); } }
+@keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+body {
+  background: linear-gradient(180deg, #3a1010 0%, #5a1a18 25%, #6a2020 50%, #4a1412 75%, #2a0a08 100%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  overflow: hidden;
+}
+.game-wrapper {
+  display: flex;
+  gap: 20px;
+  align-items: stretch;
+  padding: 18px;
+  background: linear-gradient(180deg, rgba(120,40,30,0.6) 0%, rgba(80,20,15,0.7) 100%);
+  border-radius: 20px;
+  border: 3px solid #e8a040;
+  box-shadow: 0 0 40px rgba(255,120,30,0.25), 0 0 80px rgba(200,60,20,0.15), inset 0 1px 0 rgba(255,255,255,0.05);
+  position: relative;
+  animation: pulse 3s ease-in-out infinite;
+}
+canvas {
+  border-radius: 14px;
+  border: 3px solid #d08040;
+  box-shadow: 0 0 25px rgba(255,100,20,0.3), inset 0 0 15px rgba(0,0,0,0.2);
+}
+.sidebar {
+  background: linear-gradient(180deg, #6a2020 0%, #7a2828 50%, #5a1818 100%);
+  border: 3px solid #e8a040;
+  border-radius: 16px;
+  padding: 20px 18px;
+  color: #ffe8c0;
+  min-width: 185px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 0 25px rgba(255,100,20,0.2);
+}
+.sidebar h2 {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: #ffcc60;
+  text-shadow: 0 2px 6px rgba(255,140,40,0.5), 0 0 20px rgba(255,160,40,0.3);
+  border-bottom: 3px solid #e8a040;
+  padding-bottom: 12px;
+  margin-bottom: 2px;
+}
+.stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+  padding: 10px 14px;
+  background: rgba(0,0,0,0.2);
+  border-radius: 12px;
+  border: 2px solid #a05040;
+}
+.stat-label { color: #ffcc80; font-size: 13px; font-weight: 600; }
+.stat-value { font-weight: 900; font-size: 20px; text-shadow: 0 0 8px currentColor; }
+#level-val { color: #ffcc40; }
+#lives-val { color: #ff6040; animation: bounce 1s ease-in-out infinite; }
+#score-val { color: #ffaa40; }
+#enemies-val { color: #ff4040; }
+.controls {
+  font-size: 12px;
+  color: #e8b870;
+  line-height: 2;
+  padding: 10px 14px;
+  background: rgba(0,0,0,0.15);
+  border-radius: 12px;
+  border: 2px solid #a05040;
+}
+.controls span { color: #ffcc60; font-weight: 700; }
+#restart-btn {
+  background: linear-gradient(180deg, #ff8830 0%, #e06020 100%);
+  color: #fff;
+  border: 3px solid #ffaa50;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  border-radius: 14px;
+  transition: all 0.2s;
+  letter-spacing: 3px;
+  box-shadow: 0 5px 0 #b04018, 0 6px 20px rgba(255,100,20,0.3);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+#restart-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 #b04018, 0 8px 25px rgba(255,100,20,0.5);
+  background: linear-gradient(180deg, #ff9840 0%, #f07030 100%);
+}
+#restart-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #b04018, 0 3px 10px rgba(255,100,20,0.2);
+}
+
+/* 首页覆盖层 */
+.start-screen {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(30,5,5,0.92) 0%, rgba(60,15,10,0.9) 50%, rgba(30,5,5,0.92) 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  z-index: 10;
+  border-radius: 20px;
+  gap: 18px;
+}
+.start-screen.hidden { display: none; }
+.start-screen h1 {
+  font-size: 48px;
+  font-weight: 900;
+  letter-spacing: 8px;
+  color: #ffa030;
+  text-shadow: 0 0 20px rgba(255,140,40,0.6), 0 4px 8px rgba(0,0,0,0.5), 0 0 60px rgba(255,100,20,0.3);
+  margin-bottom: 2px;
+  animation: float 2s ease-in-out infinite;
+}
+.start-screen .subtitle {
+  font-size: 16px;
+  letter-spacing: 10px;
+  color: #ffcc80;
+  text-shadow: 0 0 10px rgba(255,160,60,0.4);
+  margin-bottom: 18px;
+}
+.start-screen .decor-line {
+  width: 220px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #ffa030, #ffcc60, #ffa030, transparent);
+  border-radius: 2px;
+  margin-bottom: 18px;
+  box-shadow: 0 0 15px rgba(255,160,40,0.3);
+}
+.start-screen .start-btn {
+  padding: 16px 55px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 6px;
+  color: #fff;
+  background: linear-gradient(180deg, #ff8030 0%, #e05018 100%);
+  border: 3px solid #ffaa50;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s;
+  box-shadow: 0 6px 0 #a03010, 0 8px 25px rgba(255,100,20,0.4);
+  text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  animation: float 2s ease-in-out infinite;
+}
+.start-screen .start-btn:hover {
+  transform: scale(1.08) translateY(-2px);
+  box-shadow: 0 8px 0 #a03010, 0 10px 35px rgba(255,100,20,0.6);
+  background: linear-gradient(180deg, #ff9040 0%, #f06028 100%);
+}
+.start-screen .start-btn:active {
+  transform: scale(1) translateY(3px);
+  box-shadow: 0 3px 0 #a03010, 0 4px 15px rgba(255,100,20,0.3);
+}
+.start-screen .start-hint {
+  font-size: 13px;
+  color: #d08050;
+  letter-spacing: 4px;
+  margin-top: 8px;
+  animation: float 2.5s ease-in-out infinite;
+}
+.start-screen .tank-decor {
+  display: flex;
+  gap: 35px;
+  margin-bottom: 8px;
+}
+.start-screen .tank-decor svg { width: 55px; height: 55px; opacity: 0.85; filter: drop-shadow(0 0 6px rgba(255,160,40,0.4)); }
+
+/* 结束弹窗 */
+.end-screen {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(20,5,5,0.88);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  z-index: 11;
+  border-radius: 20px;
+  gap: 16px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+.end-screen.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.end-screen .end-icon {
+  font-size: 56px;
+  margin-bottom: 4px;
+  animation: float 2s ease-in-out infinite;
+}
+.end-screen .end-title {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: 6px;
+  text-shadow: 0 0 20px rgba(255,140,40,0.5), 0 3px 8px rgba(0,0,0,0.5);
+}
+.end-screen .end-title.over { color: #ff6040; }
+.end-screen .end-title.win { color: #ffcc40; }
+.end-screen .end-score {
+  font-size: 20px;
+  color: #ffe8c0;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-shadow: 0 0 10px rgba(255,180,100,0.3);
+}
+.end-screen .end-score span {
+  font-size: 36px;
+  color: #ffaa40;
+  font-weight: 900;
+  margin: 0 6px;
+  text-shadow: 0 0 15px rgba(255,160,40,0.5);
+}
+.end-screen .end-decor-line {
+  width: 180px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #ff8030, #ffcc60, #ff8030, transparent);
+  border-radius: 2px;
+  box-shadow: 0 0 12px rgba(255,120,30,0.3);
+}
+.end-screen .end-btn {
+  padding: 14px 45px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 5px;
+  color: #fff;
+  background: linear-gradient(180deg, #ff8030 0%, #e05018 100%);
+  border: 3px solid #ffaa50;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s;
+  box-shadow: 0 6px 0 #a03010, 0 8px 25px rgba(255,100,20,0.4);
+  text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  margin-top: 8px;
+}
+.end-screen .end-btn:hover {
+  transform: scale(1.08) translateY(-2px);
+  box-shadow: 0 8px 0 #a03010, 0 10px 35px rgba(255,100,20,0.6);
+  background: linear-gradient(180deg, #ff9040 0%, #f06028 100%);
+}
+.end-screen .end-btn:active {
+  transform: scale(1) translateY(3px);
+  box-shadow: 0 3px 0 #a03010, 0 4px 15px rgba(255,100,20,0.3);
+}
+.end-screen .end-hint {
+  font-size: 13px;
+  color: #d08050;
+  letter-spacing: 4px;
+  margin-top: 4px;
+}
+</style>
+</head>
+<body>
+
+<div class="game-wrapper">
+  <canvas id="gameCanvas"></canvas>
+  <div class="sidebar">
+    <h2>坦克大战</h2>
+    <div class="stat"><span class="stat-label">关卡</span><span class="stat-value" id="level-val">1</span></div>
+    <div class="stat"><span class="stat-label">生命</span><span class="stat-value" id="lives-val">3</span></div>
+    <div class="stat"><span class="stat-label">得分</span><span class="stat-value" id="score-val">0</span></div>
+    <div class="stat"><span class="stat-label">剩余敌人</span><span class="stat-value" id="enemies-val">10</span></div>
+    <div class="controls">
+      <span>WASD / ↑↓←→</span> 移动<br>
+      <span>空格</span> 发射子弹<br>
+      <span>R</span> 重新开始
+    </div>
+    <button id="restart-btn">重新开始</button>
+  </div>
+  <!-- 首页 -->
+  <div class="start-screen" id="startScreen">
+    <div class="tank-decor">
+      <svg viewBox="0 0 50 50"><rect x="2" y="18" width="46" height="4" rx="1" fill="#ffaa40"/><rect x="12" y="14" width="26" height="8" rx="3" fill="#e06030"/><rect x="18" y="8" width="14" height="10" rx="6" fill="#ff8830"/><rect x="22" y="2" width="6" height="10" rx="2" fill="#ffcc60"/><rect x="1" y="18" width="4" height="4" rx="1" fill="#c04030"/><rect x="45" y="18" width="4" height="4" rx="1" fill="#c04030"/></svg>
+      <svg viewBox="0 0 50 50" style="transform: scaleX(-1)"><rect x="2" y="18" width="46" height="4" rx="1" fill="#ffaa40"/><rect x="12" y="14" width="26" height="8" rx="3" fill="#e06030"/><rect x="18" y="8" width="14" height="10" rx="6" fill="#ff8830"/><rect x="22" y="2" width="6" height="10" rx="2" fill="#ffcc60"/><rect x="1" y="18" width="4" height="4" rx="1" fill="#c04030"/><rect x="45" y="18" width="4" height="4" rx="1" fill="#c04030"/></svg>
+    </div>
+    <h1>坦克大战</h1>
+    <div class="subtitle">TANK BATTLE</div>
+    <div class="decor-line"></div>
+    <button class="start-btn" onclick="startGame()">进 入 战 场</button>
+    <div class="start-hint">或按任意键开始</div>
+  </div>
+  <!-- 结束弹窗 -->
+  <div class="end-screen" id="endScreen">
+    <div class="end-icon" id="endIcon">💥</div>
+    <div class="end-title over" id="endTitle">游戏结束</div>
+    <div class="end-decor-line"></div>
+    <div class="end-score">最终得分 <span id="endScore">0</span> 分</div>
+    <div class="end-score" style="font-size:14px;color:#d08050;">到达第 <span id="endLevel" style="font-size:24px;color:#ffcc80;">1</span> 关</div>
+    <button class="end-btn" onclick="restartFromEnd()">再 来 一 局</button>
+    <div class="end-hint">或按 R 键重新开始</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const COLS = 20;
+const ROWS = 15;
+const CELL = 32;
+canvas.width = COLS * CELL;
+canvas.height = ROWS * CELL;
+
+// ==================== 音频系统 ====================
+let audioCtx = null;
+let musicGain = null;
+let musicPlaying = false;
+let musicTimeout = null;
+let playerEngineOsc = null;
+let playerEngineGain = null;
+let enemyEngineSounds = [];
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  musicGain = audioCtx.createGain();
+  musicGain.gain.value = 0.1;
+  musicGain.connect(audioCtx.destination);
+}
+
+// ==================== 音效系统 ====================
+
+function sfxPlayerShoot() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc1 = audioCtx.createOscillator();
+  const g1 = audioCtx.createGain();
+  osc1.type = 'square';
+  osc1.frequency.setValueAtTime(800, t);
+  osc1.frequency.exponentialRampToValueAtTime(300, t + 0.06);
+  g1.gain.setValueAtTime(0.18, t);
+  g1.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+  osc1.connect(g1); g1.connect(audioCtx.destination);
+  osc1.start(t); osc1.stop(t + 0.08);
+  const osc2 = audioCtx.createOscillator();
+  const g2 = audioCtx.createGain();
+  osc2.type = 'triangle';
+  osc2.frequency.setValueAtTime(150, t);
+  osc2.frequency.exponentialRampToValueAtTime(60, t + 0.1);
+  g2.gain.setValueAtTime(0.12, t);
+  g2.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  osc2.connect(g2); g2.connect(audioCtx.destination);
+  osc2.start(t); osc2.stop(t + 0.12);
+  const noise = audioCtx.createBufferSource();
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.06, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 4);
+  noise.buffer = buf;
+  const ng = audioCtx.createGain();
+  ng.gain.setValueAtTime(0.08, t);
+  ng.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+  noise.connect(ng); ng.connect(audioCtx.destination);
+  noise.start(t); noise.stop(t + 0.06);
+}
+
+function sfxEnemyShoot() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc1 = audioCtx.createOscillator();
+  const g1 = audioCtx.createGain();
+  osc1.type = 'sawtooth';
+  osc1.frequency.setValueAtTime(500, t);
+  osc1.frequency.exponentialRampToValueAtTime(180, t + 0.08);
+  g1.gain.setValueAtTime(0.12, t);
+  g1.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+  osc1.connect(g1); g1.connect(audioCtx.destination);
+  osc1.start(t); osc1.stop(t + 0.1);
+  const osc2 = audioCtx.createOscillator();
+  const g2 = audioCtx.createGain();
+  osc2.type = 'square';
+  osc2.frequency.setValueAtTime(1200, t);
+  osc2.frequency.exponentialRampToValueAtTime(600, t + 0.05);
+  g2.gain.setValueAtTime(0.06, t);
+  g2.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+  osc2.connect(g2); g2.connect(audioCtx.destination);
+  osc2.start(t); osc2.stop(t + 0.06);
+}
+
+function startPlayerEngine() {
+  if (!audioCtx || playerEngineOsc) return;
+  playerEngineOsc = audioCtx.createOscillator();
+  playerEngineGain = audioCtx.createGain();
+  playerEngineOsc.type = 'sawtooth';
+  playerEngineOsc.frequency.value = 55;
+  playerEngineGain.gain.value = 0;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 200;
+  playerEngineOsc.connect(filter);
+  filter.connect(playerEngineGain);
+  playerEngineGain.connect(audioCtx.destination);
+  playerEngineOsc.start();
+}
+
+function updatePlayerEngine(moving) {
+  if (!playerEngineGain || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  const target = moving ? 0.04 : 0;
+  playerEngineGain.gain.cancelScheduledValues(t);
+  playerEngineGain.gain.setValueAtTime(playerEngineGain.gain.value, t);
+  playerEngineGain.gain.linearRampToValueAtTime(target, t + 0.15);
+  if (moving && playerEngineOsc) {
+    playerEngineOsc.frequency.cancelScheduledValues(t);
+    playerEngineOsc.frequency.setValueAtTime(playerEngineOsc.frequency.value, t);
+    playerEngineOsc.frequency.linearRampToValueAtTime(55 + Math.random() * 10, t + 0.1);
+  }
+}
+
+function stopPlayerEngine() {
+  if (playerEngineOsc) { try { playerEngineOsc.stop(); } catch(e) {} playerEngineOsc = null; }
+  playerEngineGain = null;
+}
+
+function startEnemyEngine(e) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 250;
+  osc.type = 'sawtooth';
+  osc.frequency.value = 80 + e.type.charCodeAt(0) % 5 * 5;
+  gain.gain.value = 0.015;
+  osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  osc.start();
+  e._engineOsc = osc;
+  e._engineGain = gain;
+  enemyEngineSounds.push(e);
+}
+
+function stopEnemyEngine(e) {
+  if (e._engineOsc) { try { e._engineOsc.stop(); } catch(err) {} }
+  enemyEngineSounds = enemyEngineSounds.filter(x => x !== e);
+}
+
+function sfxBrickHit() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const noise = audioCtx.createBufferSource();
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.15, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 3);
+  noise.buffer = buf;
+  const gain = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(2500, t);
+  filter.frequency.exponentialRampToValueAtTime(400, t + 0.15);
+  gain.gain.setValueAtTime(0.22, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+  noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  noise.start(t); noise.stop(t + 0.18);
+}
+
+function sfxSteelHit() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(1400, t);
+  osc.frequency.exponentialRampToValueAtTime(900, t + 0.05);
+  gain.gain.setValueAtTime(0.14, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + 0.07);
+  const osc2 = audioCtx.createOscillator();
+  const g2 = audioCtx.createGain();
+  osc2.type = 'sine';
+  osc2.frequency.setValueAtTime(2000, t);
+  osc2.frequency.exponentialRampToValueAtTime(1500, t + 0.04);
+  g2.gain.setValueAtTime(0.06, t);
+  g2.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  osc2.connect(g2); g2.connect(audioCtx.destination);
+  osc2.start(t); osc2.stop(t + 0.05);
+}
+
+function sfxEnemyExplosion() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const noise = audioCtx.createBufferSource();
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.5, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2.5);
+  noise.buffer = buf;
+  const ng = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(1000, t);
+  filter.frequency.exponentialRampToValueAtTime(150, t + 0.5);
+  ng.gain.setValueAtTime(0.3, t);
+  ng.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+  noise.connect(filter); filter.connect(ng); ng.connect(audioCtx.destination);
+  noise.start(t); noise.stop(t + 0.5);
+  const osc = audioCtx.createOscillator();
+  const og = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(90, t);
+  osc.frequency.exponentialRampToValueAtTime(25, t + 0.4);
+  og.gain.setValueAtTime(0.3, t);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+  osc.connect(og); og.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + 0.45);
+}
+
+function sfxPlayerHit() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(400, t);
+  osc.frequency.exponentialRampToValueAtTime(100, t + 0.3);
+  gain.gain.setValueAtTime(0.22, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + 0.35);
+  const osc2 = audioCtx.createOscillator();
+  const g2 = audioCtx.createGain();
+  osc2.type = 'square';
+  osc2.frequency.setValueAtTime(60, t);
+  g2.gain.setValueAtTime(0.1, t);
+  g2.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+  osc2.connect(g2); g2.connect(audioCtx.destination);
+  osc2.start(t); osc2.stop(t + 0.2);
+}
+
+function sfxPlayerDeath() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const notes = [600, 500, 400, 300, 200, 100];
+  for (let i = 0; i < notes.length; i++) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    const st = t + i * 0.12;
+    osc.frequency.setValueAtTime(notes[i], st);
+    gain.gain.setValueAtTime(0.15, st);
+    gain.gain.exponentialRampToValueAtTime(0.001, st + 0.15);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(st); osc.stop(st + 0.15);
+  }
+  const noise = audioCtx.createBufferSource();
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.6, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
+  noise.buffer = buf;
+  const ng = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(800, t + 0.3);
+  filter.frequency.exponentialRampToValueAtTime(100, t + 0.9);
+  ng.gain.setValueAtTime(0.3, t + 0.3);
+  ng.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+  noise.connect(filter); filter.connect(ng); ng.connect(audioCtx.destination);
+  noise.start(t + 0.3); noise.stop(t + 0.9);
+}
+
+function sfxLevelUp() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const notes = [523, 659, 784, 1047, 1319];
+  for (let i = 0; i < notes.length; i++) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    const st = t + i * 0.1;
+    osc.frequency.setValueAtTime(notes[i], st);
+    gain.gain.setValueAtTime(0.12, st);
+    gain.gain.exponentialRampToValueAtTime(0.001, st + 0.15);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(st); osc.stop(st + 0.15);
+  }
+}
+
+function sfxGameOver() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const notes = [440, 349, 330, 262, 196];
+  for (let i = 0; i < notes.length; i++) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    const st = t + i * 0.25;
+    osc.frequency.setValueAtTime(notes[i], st);
+    gain.gain.setValueAtTime(0.15, st);
+    gain.gain.exponentialRampToValueAtTime(0.001, st + 0.3);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(st); osc.stop(st + 0.3);
+  }
+}
+
+function sfxGameWin() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const notes = [523, 659, 784, 659, 784, 1047, 1319, 1568];
+  for (let i = 0; i < notes.length; i++) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    const st = t + i * 0.08;
+    osc.frequency.setValueAtTime(notes[i], st);
+    gain.gain.setValueAtTime(0.13, st);
+    gain.gain.exponentialRampToValueAtTime(0.001, st + 0.12);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(st); osc.stop(st + 0.12);
+  }
+}
+
+function sfxKill() {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(880, t);
+  osc.frequency.setValueAtTime(1100, t + 0.05);
+  gain.gain.setValueAtTime(0.1, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + 0.12);
+}
+
+function playSFX(type) {
+  if (!audioCtx) return;
+  switch (type) {
+    case 'shoot': sfxPlayerShoot(); break;
+    case 'enemyShoot': sfxEnemyShoot(); break;
+    case 'brickHit': sfxBrickHit(); break;
+    case 'steelHit': sfxSteelHit(); break;
+    case 'explosion': sfxEnemyExplosion(); break;
+    case 'playerHit': sfxPlayerHit(); break;
+    case 'playerDeath': sfxPlayerDeath(); break;
+    case 'levelUp': sfxLevelUp(); break;
+    case 'gameOver': sfxGameOver(); break;
+    case 'gameWin': sfxGameWin(); break;
+    case 'kill': sfxKill(); break;
+  }
+}
+
+// ==================== 背景音乐 ====================
+const BGM_MELODY = [
+  [262, 1], [330, 0.5], [349, 0.5], [392, 1], [349, 0.5], [330, 0.5],
+  [294, 1], [330, 0.5], [262, 0.5], [294, 1], [330, 0.5], [349, 0.5],
+  [392, 0.5], [440, 0.5], [392, 1], [349, 0.5], [330, 0.5],
+  [294, 1], [330, 0.5], [349, 0.5], [294, 2],
+  [330, 1], [392, 0.5], [440, 0.5], [523, 1], [440, 0.5], [392, 0.5],
+  [349, 1], [392, 0.5], [440, 0.5], [349, 1], [392, 0.5], [330, 0.5],
+  [294, 0.5], [262, 0.5], [294, 1], [330, 0.5], [349, 0.5], [262, 2],
+];
+
+const BPM = 150;
+const BEAT_DURATION = 60 / BPM;
+
+function playMusicNote(index) {
+  if (!audioCtx || !musicGain || !musicPlaying) return;
+  if (index >= BGM_MELODY.length) index = 0;
+  const [freq, beats] = BGM_MELODY[index];
+  const duration = beats * BEAT_DURATION * 0.8;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const noteGain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(freq, t);
+  noteGain.gain.setValueAtTime(0.07, t);
+  noteGain.gain.setValueAtTime(0.07, t + duration * 0.6);
+  noteGain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+  osc.connect(noteGain); noteGain.connect(musicGain);
+  osc.start(t); osc.stop(t + duration + 0.05);
+  if (index % 2 === 0) {
+    const bass = audioCtx.createOscillator();
+    const bassGain = audioCtx.createGain();
+    bass.type = 'triangle';
+    bass.frequency.setValueAtTime(freq / 2, t);
+    bassGain.gain.setValueAtTime(0.05, t);
+    bassGain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    bass.connect(bassGain); bassGain.connect(musicGain);
+    bass.start(t); bass.stop(t + duration + 0.05);
+  }
+  if (index % 4 === 0) {
+    const drum = audioCtx.createBufferSource();
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.06, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 6);
+    drum.buffer = buf;
+    const drumGain = audioCtx.createGain();
+    const drumFilter = audioCtx.createBiquadFilter();
+    drumFilter.type = 'lowpass';
+    drumFilter.frequency.value = 200;
+    drumGain.gain.setValueAtTime(0.08, t);
+    drumGain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    drum.connect(drumFilter); drumFilter.connect(drumGain); drumGain.connect(musicGain);
+    drum.start(t); drum.stop(t + 0.06);
+  }
+  if (index % 8 === 4) {
+    const hat = audioCtx.createBufferSource();
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.04, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 8);
+    hat.buffer = buf;
+    const hatGain = audioCtx.createGain();
+    const hatFilter = audioCtx.createBiquadFilter();
+    hatFilter.type = 'highpass';
+    hatFilter.frequency.value = 5000;
+    hatGain.gain.setValueAtTime(0.04, t);
+    hatGain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    hat.connect(hatFilter); hatFilter.connect(hatGain); hatGain.connect(musicGain);
+    hat.start(t); hat.stop(t + 0.04);
+  }
+  const nextIndex = (index + 1) % BGM_MELODY.length;
+  const nextDelay = beats * BEAT_DURATION * 1000;
+  musicTimeout = setTimeout(() => playMusicNote(nextIndex), nextDelay);
+}
+
+function startBGM() {
+  if (musicPlaying) return;
+  musicPlaying = true;
+  startPlayerEngine();
+  playMusicNote(0);
+}
+
+function stopBGM() {
+  musicPlaying = false;
+  if (musicTimeout) { clearTimeout(musicTimeout); musicTimeout = null; }
+  stopPlayerEngine();
+  enemyEngineSounds.forEach(e => stopEnemyEngine(e));
+}
+
+// ==================== 地图数据 ====================
+const MAPS = [
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,0],
+    [0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,0],
+    [0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [1,1,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,1,1],
+    [2,2,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,2,2],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,0],
+    [0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,0],
+    [0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,1,1,0,0,0,0,1,1,1,1,0,0,0,0,1,1,0,0],
+    [0,0,1,1,0,0,0,0,1,1,1,1,0,0,0,0,1,1,0,0],
+    [0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0],
+    [0,0,0,0,0,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0],
+    [0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0],
+    [0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0],
+    [0,0,1,1,0,0,0,0,1,1,1,1,0,0,0,0,1,1,0,0],
+    [0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,0,0],
+    [0,0,1,0,0,1,0,0,1,1,1,1,0,0,1,0,0,1,0,0],
+    [0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],
+    [0,0,0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],
+    [0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0],
+    [0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0],
+    [0,0,0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],
+    [0,0,0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,1,0,0,1,0,0,1,1,1,1,0,0,1,0,0,1,0,0],
+    [0,0,1,0,0,1,0,0,1,1,1,1,0,0,1,0,0,1,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,1,1,0,0,3,3,0,0,0,0,3,3,0,0,1,1,0,0],
+    [0,0,1,1,0,0,3,3,0,0,0,0,3,3,0,0,1,1,0,0],
+    [0,0,0,0,1,1,0,0,1,1,1,1,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,1,1,1,1,0,0,1,1,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [2,2,0,0,0,0,2,2,0,0,0,0,2,2,0,0,0,0,2,2],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,1,1,0,0,1,1,1,1,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,1,1,1,1,0,0,1,1,0,0,0,0],
+    [0,0,1,1,0,0,3,3,0,0,0,0,3,3,0,0,1,1,0,0],
+    [0,0,1,1,0,0,3,3,0,0,0,0,3,3,0,0,1,1,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],
+    [0,0,1,1,0,0,1,1,0,0,0,0,1,1,0,0,1,1,0,0],
+    [0,0,1,1,0,0,0,0,1,1,1,1,0,0,0,0,1,1,0,0],
+    [0,0,0,0,1,1,0,0,1,2,2,1,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,2,0,0,2,0,0,1,1,0,0,0,0],
+    [0,0,0,0,0,0,0,0,2,0,0,2,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,2,0,0,2,0,0,0,0,0,0,0,0],
+    [0,0,0,0,1,1,0,0,2,0,0,2,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,1,2,2,1,0,0,1,1,0,0,0,0],
+    [0,0,1,1,0,0,0,0,1,1,1,1,0,0,0,0,1,1,0,0],
+    [0,0,1,1,0,0,1,1,0,0,0,0,1,1,0,0,1,1,0,0],
+    [0,0,0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,2,2,0,0,0,0,1,1,1,1,0,0,0,0,2,2,0,0],
+    [0,0,2,2,0,0,1,1,0,0,0,0,1,1,0,0,2,2,0,0],
+    [0,0,0,0,1,1,0,0,1,1,1,1,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,1,0,0,1,0,0,1,1,0,0,0,0],
+    [0,0,0,0,0,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0],
+    [0,0,0,0,1,1,0,0,1,0,0,1,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,1,1,1,1,0,0,1,1,0,0,0,0],
+    [0,0,2,2,0,0,1,1,0,0,0,0,1,1,0,0,2,2,0,0],
+    [0,0,2,2,0,0,0,0,1,1,1,1,0,0,0,0,2,2,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0],
+    [0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0],
+    [0,0,0,0,2,2,0,0,0,0,0,0,0,0,2,2,0,0,0,0],
+    [0,0,0,0,2,2,0,0,1,1,1,1,0,0,2,2,0,0,0,0],
+    [0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0],
+    [0,0,0,0,2,2,0,0,1,1,1,1,0,0,2,2,0,0,0,0],
+    [0,0,0,0,2,2,0,0,0,0,0,0,0,0,2,2,0,0,0,0],
+    [0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0],
+    [0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,3,3,0,0,0,0,3,3,0,0,0,0,0,0],
+    [0,0,1,1,0,0,3,3,0,0,0,0,3,3,0,0,1,1,0,0],
+    [0,0,1,1,0,0,0,0,2,2,2,2,0,0,0,0,1,1,0,0],
+    [0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0],
+    [0,0,0,0,0,0,3,3,0,0,0,0,3,3,0,0,0,0,0,0],
+    [0,0,0,0,0,0,3,3,0,0,0,0,3,3,0,0,0,0,0,0],
+    [0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0],
+    [0,0,1,1,0,0,0,0,2,2,2,2,0,0,0,0,1,1,0,0],
+    [0,0,1,1,0,0,3,3,0,0,0,0,3,3,0,0,1,1,0,0],
+    [0,0,0,0,0,0,3,3,0,0,0,0,3,3,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,2,2,2,2,0,0,0,0,0,0,0,0,2,2,2,2,0,0],
+    [0,0,2,0,0,2,0,0,1,1,1,1,0,0,2,0,0,2,0,0],
+    [0,0,2,0,1,0,0,0,1,0,0,1,0,0,0,1,0,2,0,0],
+    [0,0,2,0,1,0,2,2,0,0,0,0,2,2,0,1,0,2,0,0],
+    [0,0,0,0,0,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,2,2,0,0,0,0,2,2,0,0,0,0,0,0],
+    [0,0,2,0,1,0,2,2,0,0,0,0,2,2,0,1,0,2,0,0],
+    [0,0,2,0,1,0,0,0,1,0,0,1,0,0,0,1,0,2,0,0],
+    [0,0,2,0,0,2,0,0,1,1,1,1,0,0,2,0,0,2,0,0],
+    [0,0,2,2,2,2,0,0,0,0,0,0,0,0,2,2,2,2,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+  [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,2,2,0,0,1,1,0,0,0,0,1,1,0,0,2,2,0,0],
+    [0,0,2,2,0,0,1,1,0,0,0,0,1,1,0,0,2,2,0,0],
+    [0,0,0,0,1,1,0,0,2,2,2,2,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,2,0,0,2,0,0,1,1,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,1,1,0,0,2,0,0,2,0,0,1,1,0,0,0,0],
+    [0,0,0,0,1,1,0,0,2,2,2,2,0,0,1,1,0,0,0,0],
+    [0,0,2,2,0,0,1,1,0,0,0,0,1,1,0,0,2,2,0,0],
+    [0,0,2,2,0,0,1,1,0,0,0,0,1,1,0,0,2,2,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ],
+];
+
+// ==================== 游戏状态 ====================
+let map, player, enemies, bullets, particles, score, lives, level, gameOver, gameWin;
+let enemySpawnTimer, enemySpawnInterval, enemiesRemaining;
+let frameCount = 0;
+let endScreenShown = false;
+
+const DIR = { UP: 0, RIGHT: 1, DOWN: 2, LEFT: 3 };
+const DIR_VECTORS = [
+  { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 },
+];
+
+const ENEMY_TYPES = {
+  normal:  { name: '普通', speed: 0.45, hp: 1, color: '#e86050', track: '#b03028', highlight: '#ff7868', shadow: '#801818', score: 100 },
+  fast:    { name: '快速', speed: 0.65, hp: 1, color: '#f09830', track: '#c87020', highlight: '#ffb050', shadow: '#904010', score: 150 },
+  heavy:   { name: '重型', speed: 0.3,  hp: 2, color: '#a050c0', track: '#7830a0', highlight: '#c078e0', shadow: '#501870', score: 200 },
+  armored: { name: '装甲', speed: 0.25, hp: 3, color: '#9098a0', track: '#687078', highlight: '#b8c0c8', shadow: '#485058', score: 300 },
+  sniper:  { name: '狙击', speed: 0.4,  hp: 1, color: '#38a0d8', track: '#2070a8', highlight: '#60c0f8', shadow: '#104870', score: 200 },
+};
+
+function getEnemyTypeWeights() {
+  if (level <= 2) return { normal: 80, fast: 20, heavy: 0, armored: 0, sniper: 0 };
+  if (level <= 4) return { normal: 50, fast: 25, heavy: 20, armored: 5,  sniper: 0 };
+  if (level <= 6) return { normal: 30, fast: 25, heavy: 20, armored: 15, sniper: 10 };
+  if (level <= 8) return { normal: 20, fast: 20, heavy: 20, armored: 20, sniper: 20 };
+  return                { normal: 15, fast: 15, heavy: 20, armored: 25, sniper: 25 };
+}
+
+function pickEnemyType() {
+  const weights = getEnemyTypeWeights();
+  const types = ['normal', 'fast', 'heavy', 'armored', 'sniper'];
+  const total = types.reduce((s, t) => s + weights[t], 0);
+  let r = Math.random() * total;
+  for (const t of types) { r -= weights[t]; if (r <= 0) return t; }
+  return 'normal';
+}
+
+function initGame() {
+  const mapIdx = (level - 1) % MAPS.length;
+  map = MAPS[mapIdx].map(row => [...row]);
+  player = {
+    x: 4 * CELL + CELL / 2, y: (ROWS - 2) * CELL + CELL / 2,
+    dir: DIR.UP, speed: 1, hp: 1, alive: true,
+    invincible: 0, shootCooldown: 0,
+  };
+  enemies = []; bullets = []; particles = [];
+  enemyEngineSounds.forEach(e => stopEnemyEngine(e));
+  enemySpawnTimer = 0; enemySpawnInterval = 120;
+  enemiesRemaining = 5 + (level - 1) * 3;
+  gameOver = false; gameWin = false; endScreenShown = false;
+  updateUI();
+}
+
+function spawnEnemy() {
+  if (enemiesRemaining <= 0) return;
+  const spawnPoints = [
+    { x: 0, y: 0 },
+    { x: (COLS - 1) * CELL + CELL / 2, y: 0 },
+    { x: (COLS / 2) * CELL, y: 0 },
+  ];
+  const sp = spawnPoints[Math.floor(Math.random() * spawnPoints.length)];
+  const ex = sp.x, ey = sp.y + CELL / 2;
+  for (const e of enemies) {
+    if (Math.abs(e.x - ex) < CELL && Math.abs(e.y - ey) < CELL) return;
+  }
+  if (Math.abs(player.x - ex) < CELL && Math.abs(player.y - ey) < CELL) return;
+  const type = pickEnemyType();
+  const def = ENEMY_TYPES[type];
+  enemies.push({
+    x: ex, y: ey, dir: DIR.DOWN, type, speed: def.speed, hp: def.hp, alive: true,
+    shootCooldown: 0, aiTimer: 0,
+    aiDirChange: type === 'fast' ? 30 + Math.floor(Math.random() * 40)
+      : type === 'sniper' ? 80 + Math.floor(Math.random() * 60)
+      : 60 + Math.floor(Math.random() * 60),
+  });
+  startEnemyEngine(enemies[enemies.length - 1]);
+  enemiesRemaining--;
+}
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1 + Math.random() * 3;
+    particles.push({
+      x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      life: 15 + Math.random() * 15, maxLife: 30, color, size: 1 + Math.random() * 2.5,
+    });
+  }
+}
+
+function tankCollidesMap(tx, ty, dir) {
+  const half = CELL / 2 - 2;
+  const offsets = [{ x:0,y:-half },{ x:half,y:0 },{ x:0,y:half },{ x:-half,y:0 }];
+  const off = offsets[dir];
+  const col = Math.floor((tx + off.x) / CELL), row = Math.floor((ty + off.y) / CELL);
+  if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return true;
+  const cell = map[row][col];
+  return cell === 1 || cell === 2 || cell === 3;
+}
+
+function tankCollidesTank(tx, ty, ignoreTank) {
+  for (const t of [player, ...enemies]) {
+    if (t === ignoreTank || !t.alive) continue;
+    if (Math.abs(tx - t.x) < CELL - 4 && Math.abs(ty - t.y) < CELL - 4) return true;
+  }
+  return false;
+}
+
+function updatePlayer() {
+  if (!player.alive) return;
+  if (player.invincible > 0) player.invincible--;
+  if (player.shootCooldown > 0) player.shootCooldown--;
+  let moving = false, nx = player.x, ny = player.y;
+  if (keys['ArrowUp'] || keys['w'] || keys['W']) { player.dir = DIR.UP; moving = true; ny -= player.speed; }
+  if (keys['ArrowDown'] || keys['s'] || keys['S']) { player.dir = DIR.DOWN; moving = true; ny += player.speed; }
+  if (keys['ArrowLeft'] || keys['a'] || keys['A']) { player.dir = DIR.LEFT; moving = true; nx -= player.speed; }
+  if (keys['ArrowRight'] || keys['d'] || keys['D']) { player.dir = DIR.RIGHT; moving = true; nx += player.speed; }
+  updatePlayerEngine(moving);
+  if (moving && !tankCollidesMap(nx, ny, player.dir) && !tankCollidesTank(nx, ny, player)) {
+    player.x = nx; player.y = ny;
+  }
+  if (keys[' '] && player.shootCooldown <= 0) { shoot(player, 'player'); player.shootCooldown = 20; }
+}
+
+function updateEnemies() {
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    if (e.shootCooldown > 0) e.shootCooldown--;
+    e.aiTimer++;
+    if (e.aiTimer >= e.aiDirChange) {
+      e.aiTimer = 0;
+      e.aiDirChange = e.type === 'fast' ? 40 + Math.floor(Math.random() * 60)
+        : e.type === 'sniper' ? 80 + Math.floor(Math.random() * 60)
+        : 60 + Math.floor(Math.random() * 80);
+      const dx = player.x - e.x, dy = player.y - e.y;
+      const r = Math.random();
+      const trackChance = e.type === 'sniper' ? 0.55 : 0.35;
+      if (r < trackChance && Math.abs(dx) > Math.abs(dy)) e.dir = dx > 0 ? DIR.RIGHT : DIR.LEFT;
+      else if (r < trackChance * 2 && Math.abs(dy) > Math.abs(dx)) e.dir = dy > 0 ? DIR.DOWN : DIR.UP;
+      else e.dir = Math.floor(Math.random() * 4);
+    }
+    const vec = DIR_VECTORS[e.dir];
+    let nx = e.x + vec.x * e.speed, ny = e.y + vec.y * e.speed;
+    if (!tankCollidesMap(nx, ny, e.dir) && !tankCollidesTank(nx, ny, e)) { e.x = nx; e.y = ny; }
+    else { e.dir = Math.floor(Math.random() * 4); e.aiTimer = 0; }
+    if (e.shootCooldown <= 0 && Math.random() < (e.type === 'sniper' ? 0.04 : 0.015)) {
+      shoot(e, 'enemy');
+      e.shootCooldown = e.type === 'sniper' ? 25 + Math.floor(Math.random() * 20) : 45 + Math.floor(Math.random() * 30);
+    }
+  }
+}
+
+function shoot(tank, owner) {
+  const vec = DIR_VECTORS[tank.dir];
+  bullets.push({
+    x: tank.x + vec.x * (CELL / 2), y: tank.y + vec.y * (CELL / 2),
+    vx: vec.x * 5, vy: vec.y * 5, owner, alive: true, trail: [],
+  });
+  const mx = tank.x + vec.x * (CELL / 2 + 6), my = tank.y + vec.y * (CELL / 2 + 6);
+  spawnParticles(mx, my, owner === 'player' ? '#ffe840' : '#ff8060', 5);
+  playSFX(owner === 'player' ? 'shoot' : 'enemyShoot');
+}
+
+function updateBullets() {
+  for (const b of bullets) {
+    if (!b.alive) continue;
+    b.trail.push({ x: b.x, y: b.y, life: 4 });
+    if (b.trail.length > 6) b.trail.shift();
+    b.x += b.vx; b.y += b.vy;
+    if (b.x < 0 || b.x >= canvas.width || b.y < 0 || b.y >= canvas.height) { b.alive = false; continue; }
+    const col = Math.floor(b.x / CELL), row = Math.floor(b.y / CELL);
+    if (col >= 0 && col < COLS && row >= 0 && row < ROWS) {
+      const cell = map[row][col];
+      if (cell === 1) { map[row][col] = 0; b.alive = false; spawnParticles(col * CELL + CELL / 2, row * CELL + CELL / 2, '#ffa040', 12); playSFX('brickHit'); continue; }
+      else if (cell === 2) { b.alive = false; spawnParticles(b.x, b.y, '#ffe0a0', 6); playSFX('steelHit'); continue; }
+    }
+    if (b.owner === 'enemy' && player.alive && player.invincible <= 0) {
+      if (Math.abs(b.x - player.x) < CELL / 2 && Math.abs(b.y - player.y) < CELL / 2) {
+        player.hp--; b.alive = false;
+        spawnParticles(player.x, player.y, '#ff6040', 20);
+        if (player.hp <= 0) {
+          player.alive = false; spawnParticles(player.x, player.y, '#ffaa30', 30);
+          playSFX('playerDeath'); lives--;
+          if (lives <= 0) { gameOver = true; stopBGM(); playSFX('gameOver'); }
+          else { player.x = 4 * CELL + CELL / 2; player.y = (ROWS - 2) * CELL + CELL / 2; player.dir = DIR.UP; player.alive = true; player.hp = 1; player.invincible = 90; }
+        } else playSFX('playerHit');
+        continue;
+      }
+    }
+    if (b.owner === 'player') {
+      for (const e of enemies) {
+        if (!e.alive) continue;
+        if (Math.abs(b.x - e.x) < CELL / 2 && Math.abs(b.y - e.y) < CELL / 2) {
+          e.hp--; b.alive = false;
+          if (e.hp <= 0) { e.alive = false; score += ENEMY_TYPES[e.type].score; spawnParticles(e.x, e.y, '#ff8030', 25); playSFX('explosion'); playSFX('kill'); stopEnemyEngine(e); }
+          else { spawnParticles(e.x, e.y, '#ffcc40', 10); playSFX('steelHit'); }
+          break;
+        }
+      }
+    }
+  }
+  bullets = bullets.filter(b => b.alive);
+  enemies = enemies.filter(e => e.alive);
+}
+
+function updateParticles() {
+  for (const p of particles) { p.x += p.vx; p.y += p.vy; p.life--; p.vx *= 0.95; p.vy *= 0.95; }
+  particles = particles.filter(p => p.life > 0);
+}
+
+function checkWin() {
+  if (enemiesRemaining <= 0 && enemies.length === 0) {
+    level++;
+    if (level > MAPS.length) { gameWin = true; stopBGM(); playSFX('gameWin'); }
+    else { playSFX('levelUp'); initGame(); }
+  }
+}
+
+// ==================== 绘制系统 ====================
+function drawGround(x, y, size) {
+  const s = size;
+  const grad = ctx.createLinearGradient(x, y, x, y + s);
+  grad.addColorStop(0, '#e8c878'); grad.addColorStop(0.5, '#d4a854'); grad.addColorStop(1, '#c89840');
+  ctx.fillStyle = grad; ctx.fillRect(x, y, s, s);
+  const seed = (x * 31 + y * 17) % 100;
+  ctx.fillStyle = 'rgba(180,120,40,0.3)';
+  for (let i = 0; i < 3; i++) {
+    const gx = x + ((seed + i * 23) % s), gy = y + ((seed + i * 41) % s);
+    ctx.beginPath(); ctx.arc(gx + 2, gy + 2, 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,220,160,0.25)';
+  for (let i = 0; i < 2; i++) {
+    const gx = x + ((seed + i * 13 + 7) % s), gy = y + ((seed + i * 29 + 11) % s);
+    ctx.beginPath(); ctx.arc(gx + 2, gy + 2, 1, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawBrickWall(x, y, size) {
+  const s = size;
+  ctx.fillStyle = '#e0a060'; ctx.fillRect(x, y, s, s);
+  const brickH = s / 4, brickW = s / 2;
+  const colors = ['#e87040', '#d06030', '#f08050', '#c85028', '#e87848', '#d86838'];
+  const r = 3;
+  for (let row = 0; row < 4; row++) {
+    const offsetX = (row % 2) * (brickW / 2);
+    for (let col = 0; col < 3; col++) {
+      const bx = x + offsetX + col * brickW, by = y + row * brickH;
+      if (bx + brickW > x + s) continue;
+      const ci = (row * 3 + col) % colors.length;
+      ctx.fillStyle = colors[ci];
+      const rx = bx + 1, ry = by + 1, rw = brickW - 2, rh = brickH - 1;
+      ctx.beginPath(); ctx.moveTo(rx + r, ry); ctx.lineTo(rx + rw - r, ry);
+      ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + r);
+      ctx.lineTo(rx + rw, ry + rh - r); ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - r, ry + rh);
+      ctx.lineTo(rx + r, ry + rh); ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - r);
+      ctx.lineTo(rx, ry + r); ctx.quadraticCurveTo(rx, ry, rx + r, ry);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,200,0.15)'; ctx.fillRect(bx + 2, by + 2, brickW - 4, 2);
+    }
+  }
+  ctx.strokeStyle = '#b87040'; ctx.lineWidth = 1;
+  for (let row = 0; row <= 4; row++) { ctx.beginPath(); ctx.moveTo(x, y + row * brickH); ctx.lineTo(x + s, y + row * brickH); ctx.stroke(); }
+}
+
+function drawSteelWall(x, y, size) {
+  const s = size, r = 5;
+  const grad = ctx.createLinearGradient(x, y, x + s, y + s);
+  grad.addColorStop(0, '#d4a040'); grad.addColorStop(0.3, '#e8b858'); grad.addColorStop(0.5, '#c08830');
+  grad.addColorStop(0.7, '#dca848'); grad.addColorStop(1, '#b87828');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + s - r, y);
+  ctx.quadraticCurveTo(x + s, y, x + s, y + r); ctx.lineTo(x + s, y + s - r);
+  ctx.quadraticCurveTo(x + s, y + s, x + s - r, y + s); ctx.lineTo(x + r, y + s);
+  ctx.quadraticCurveTo(x, y + s, x, y + s - r); ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y); ctx.fill();
+  ctx.strokeStyle = '#f0c870'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = '#a07028'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x + s / 2, y + 4); ctx.lineTo(x + s / 2, y + s - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 4, y + s / 2); ctx.lineTo(x + s - 4, y + s / 2); ctx.stroke();
+  for (const [rx, ry] of [[6,6],[s-9,6],[6,s-9],[s-9,s-9]]) {
+    ctx.fillStyle = '#f0c870'; ctx.beginPath(); ctx.arc(x + rx, y + ry, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe8a0'; ctx.beginPath(); ctx.arc(x + rx - 0.5, y + ry - 0.5, 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawWater(x, y, size, frame) {
+  const s = size;
+  const grad = ctx.createLinearGradient(x, y, x, y + s);
+  grad.addColorStop(0, '#e88040'); grad.addColorStop(0.5, '#f09850'); grad.addColorStop(1, '#d06830');
+  ctx.fillStyle = grad; ctx.fillRect(x, y, s, s);
+  ctx.fillStyle = 'rgba(255,200,120,0.3)';
+  for (let i = 0; i < 3; i++) {
+    const waveY = y + (i * s / 3) + Math.sin(frame * 0.07 + i + x * 0.1) * 3;
+    ctx.fillRect(x + 2, waveY, s - 4, 2);
+  }
+  ctx.fillStyle = 'rgba(255,240,180,0.12)'; ctx.fillRect(x + 3, y + 3, s - 6, s - 6);
+}
+
+function drawTank(x, y, dir, bodyColor, trackColor, highlightColor, shadowColor) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate((dir * Math.PI) / 2);
+  const hw = 13, hh = 13, r = 4;
+  ctx.fillStyle = trackColor; ctx.fillRect(-hw, -hh + 2, 5, hh * 2 - 4); ctx.fillRect(hw - 5, -hh + 2, 5, hh * 2 - 4);
+  ctx.fillStyle = shadowColor;
+  for (let i = -hh + 4; i < hh - 2; i += 4) { ctx.fillRect(-hw, i, 5, 1.5); ctx.fillRect(hw - 5, i, 5, 1.5); }
+  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(-hw, -hh + 2, 5, 2); ctx.fillRect(hw - 5, -hh + 2, 5, 2);
+  const chassisGrad = ctx.createLinearGradient(0, -hh, 0, hh);
+  chassisGrad.addColorStop(0, highlightColor); chassisGrad.addColorStop(0.5, bodyColor); chassisGrad.addColorStop(1, shadowColor);
+  ctx.fillStyle = chassisGrad;
+  ctx.beginPath(); ctx.moveTo(-hw + 5 + r, -hh + 2); ctx.lineTo(hw - 5 - r, -hh + 2);
+  ctx.quadraticCurveTo(hw - 5, -hh + 2, hw - 5, -hh + 2 + r); ctx.lineTo(hw - 5, hh - 2 - r);
+  ctx.quadraticCurveTo(hw - 5, hh - 2, hw - 5 - r, hh - 2); ctx.lineTo(-hw + 5 + r, hh - 2);
+  ctx.quadraticCurveTo(-hw + 5, hh - 2, -hw + 5, hh - 2 - r); ctx.lineTo(-hw + 5, -hh + 2 + r);
+  ctx.quadraticCurveTo(-hw + 5, -hh + 2, -hw + 5 + r, -hh + 2); ctx.fill();
+  ctx.strokeStyle = shadowColor; ctx.lineWidth = 1; ctx.stroke();
+  const turretBaseGrad = ctx.createRadialGradient(0, -1, 2, 0, 0, 9);
+  turretBaseGrad.addColorStop(0, highlightColor); turretBaseGrad.addColorStop(0.7, bodyColor); turretBaseGrad.addColorStop(1, shadowColor);
+  ctx.fillStyle = turretBaseGrad; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = shadowColor; ctx.lineWidth = 1.5; ctx.stroke();
+  const barrelLen = hh + 4;
+  const barrelGrad = ctx.createLinearGradient(-2, -barrelLen, 2, 0);
+  barrelGrad.addColorStop(0, shadowColor); barrelGrad.addColorStop(0.3, highlightColor); barrelGrad.addColorStop(1, shadowColor);
+  ctx.fillStyle = barrelGrad;
+  ctx.beginPath(); ctx.moveTo(-3 + 1, -barrelLen); ctx.lineTo(3 - 1, -barrelLen);
+  ctx.quadraticCurveTo(3, -barrelLen, 3, -barrelLen + 1); ctx.lineTo(3, -1);
+  ctx.quadraticCurveTo(3, 0, 2, 0); ctx.lineTo(-2, 0); ctx.quadraticCurveTo(-3, 0, -3, -1);
+  ctx.lineTo(-3, -barrelLen + 1); ctx.quadraticCurveTo(-3, -barrelLen, -3 + 1, -barrelLen); ctx.fill();
+  ctx.fillStyle = '#1a1a1a'; ctx.fillRect(-3, -barrelLen, 6, 3);
+  ctx.fillStyle = highlightColor; ctx.fillRect(-3, -barrelLen, 6, 1);
+  ctx.fillStyle = bodyColor; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = highlightColor; ctx.beginPath(); ctx.arc(-1, -1, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1a1a1a'; ctx.fillRect(-4, -hh - 1, 8, 3);
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(-4, -hh - 1, 8, 1);
+  ctx.restore();
+}
+
+function drawBullet(b) {
+  for (let i = 0; i < b.trail.length; i++) {
+    const t = b.trail[i], alpha = (i / b.trail.length) * 0.6, size = 2 + (i / b.trail.length) * 3;
+    ctx.fillStyle = b.owner === 'player' ? `rgba(255,240,80,${alpha})` : `rgba(255,120,80,${alpha})`;
+    ctx.beginPath(); ctx.arc(t.x, t.y, size, 0, Math.PI * 2); ctx.fill();
+  }
+  const grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 5);
+  if (b.owner === 'player') { grad.addColorStop(0, '#fff'); grad.addColorStop(0.3, '#ffe840'); grad.addColorStop(1, 'rgba(255,180,0,0)'); }
+  else { grad.addColorStop(0, '#fff'); grad.addColorStop(0.3, '#ff6850'); grad.addColorStop(1, 'rgba(255,60,30,0)'); }
+  ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    const alpha = p.life / p.maxLife;
+    const r = parseInt(p.color.slice(1,3), 16), g = parseInt(p.color.slice(3,5), 16), b = parseInt(p.color.slice(5,7), 16);
+    ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const x = col * CELL, y = row * CELL, cell = map[row][col];
+      switch (cell) {
+        case 0: drawGround(x, y, CELL); break;
+        case 1: drawBrickWall(x, y, CELL); break;
+        case 2: drawSteelWall(x, y, CELL); break;
+        case 3: drawWater(x, y, CELL, frameCount); break;
+      }
+    }
+  }
+  ctx.strokeStyle = 'rgba(255,200,120,0.04)'; ctx.lineWidth = 0.5;
+  for (let row = 0; row <= ROWS; row++) { ctx.beginPath(); ctx.moveTo(0, row * CELL); ctx.lineTo(canvas.width, row * CELL); ctx.stroke(); }
+  for (let col = 0; col <= COLS; col++) { ctx.beginPath(); ctx.moveTo(col * CELL, 0); ctx.lineTo(col * CELL, canvas.height); ctx.stroke(); }
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const def = ENEMY_TYPES[e.type];
+    drawTank(e.x, e.y, e.dir, def.color, def.track, def.highlight, def.shadow);
+    if (e.hp > 1) {
+      const barW = 20, barH = 4, barY = e.y - 17;
+      ctx.fillStyle = '#333'; ctx.fillRect(e.x - barW / 2, barY, barW, barH);
+      ctx.fillStyle = '#ff6040'; ctx.fillRect(e.x - barW / 2, barY, barW * (e.hp / ENEMY_TYPES[e.type].hp), barH);
+    }
+  }
+  if (player.alive && (player.invincible <= 0 || Math.floor(player.invincible / 6) % 2 === 0)) {
+    drawTank(player.x, player.y, player.dir, '#e84040', '#a02020', '#ff6060', '#801818');
+  }
+  for (const b of bullets) { if (b.alive) drawBullet(b); }
+  drawParticles();
+}
+
+function updateUI() {
+  document.getElementById('level-val').textContent = level;
+  document.getElementById('lives-val').textContent = lives;
+  document.getElementById('score-val').textContent = score;
+  document.getElementById('enemies-val').textContent = enemiesRemaining + enemies.length;
+}
+
+function showEndScreen(type) {
+  if (endScreenShown) return;
+  endScreenShown = true;
+  const screen = document.getElementById('endScreen');
+  const title = document.getElementById('endTitle');
+  const icon = document.getElementById('endIcon');
+  document.getElementById('endScore').textContent = score;
+  document.getElementById('endLevel').textContent = level;
+  if (type === 'win') { icon.textContent = '🏆'; title.textContent = '恭喜通关!'; title.className = 'end-title win'; }
+  else { icon.textContent = '💥'; title.textContent = '游戏结束'; title.className = 'end-title over'; }
+  setTimeout(() => screen.classList.add('show'), 100);
+}
+
+function hideEndScreen() {
+  endScreenShown = false;
+  document.getElementById('endScreen').classList.remove('show');
+}
+
+function restartFromEnd() { hideEndScreen(); score = 0; lives = 3; level = 1; stopBGM(); initGame(); startBGM(); }
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (!gameStarted) { startGame(); }
+  else if (e.key === 'r' || e.key === 'R') { hideEndScreen(); score = 0; lives = 3; level = 1; stopBGM(); initGame(); startBGM(); }
+  e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.key] = false; e.preventDefault(); });
+
+function gameLoop() {
+  if (!gameOver && !gameWin) {
+    frameCount++;
+    updatePlayer(); updateEnemies(); updateBullets(); updateParticles();
+    enemySpawnTimer++;
+    if (enemySpawnTimer >= enemySpawnInterval && enemies.length < 4) { enemySpawnTimer = 0; spawnEnemy(); }
+    checkWin(); updateUI();
+  } else if (!endScreenShown) { showEndScreen(gameWin ? 'win' : 'over'); }
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+let gameStarted = false;
+function startGame() {
+  if (gameStarted) return;
+  gameStarted = true;
+  document.getElementById('startScreen').classList.add('hidden');
+  initAudio();
+  score = 0; lives = 3; level = 1;
+  initGame(); startBGM(); gameLoop();
+}
+
+document.getElementById('restart-btn').addEventListener('click', () => {
+  if (!gameStarted) return;
+  hideEndScreen(); score = 0; lives = 3; level = 1; stopBGM(); initGame(); startBGM();
+});
+</script>
+</body>
+</html>
